@@ -164,11 +164,7 @@ public sealed class MainWindow : Window
         machine.Items.Add(new Separator());
         machine.Items.Add(Item("NMI button (F12)", () => Session.PressNmi()));
         var writable = new MenuItem { Header = "BASIC area writable (the R/W switch)", ToggleType = MenuItemToggleType.CheckBox };
-        writable.Click += (_, _) =>
-        {
-            Session.SetBasicAreaWritable(!writable.IsChecked);
-            writable.IsChecked = !writable.IsChecked;
-        };
+        writable.Click += (_, _) => Session.SetBasicAreaWritable(writable.IsChecked);
         machine.Items.Add(writable);
         machine.Items.Add(new Separator());
         machine.Items.Add(Item("Pause / resume", () => { if (Session.Paused) Session.Resume(); else Session.Pause(); }));
@@ -191,11 +187,7 @@ public sealed class MainWindow : Window
         tape.Items.Add(Item("Play", () => Session.PlayTape()));
         tape.Items.Add(Item("Stop", () => Session.StopTape()));
         var fastTape = new MenuItem { Header = "Fast tape", ToggleType = MenuItemToggleType.CheckBox, IsChecked = Session.FastTape };
-        fastTape.Click += (_, _) =>
-        {
-            Session.SetFastTape(!fastTape.IsChecked);
-            fastTape.IsChecked = !fastTape.IsChecked;
-        };
+        fastTape.Click += (_, _) => Session.SetFastTape(fastTape.IsChecked);
         tape.Items.Add(fastTape);
         tape.Items.Add(Item("Save what was recorded (.tap)...", () => _ = SaveRecordingAsync()));
 
