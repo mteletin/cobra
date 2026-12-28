@@ -70,8 +70,8 @@ public sealed class MachineSession : IDisposable
     /// <summary>The newest composed frame, or null if none was composed since the last call.</summary>
     public VideoFrame? TakeLatestFrame() => Interlocked.Exchange(ref _latest, null);
 
-    /// <summary>A key let go while the guest is still in the BOOT is kept latched for at least this
-    /// many frames: the 80K BOOT's logo animation has a phase (about 360 frames) where the guest
+    /// <summary>A key let go while the guest is still in the BOOT is kept latched until it is read, for at most
+    /// this many frames: the 80K BOOT's logo animation has a phase (about 360 frames) where the guest
     /// reads no keyboard at all, so a tap inside that phase would otherwise be lost.</summary>
     public const int StartupLatchHoldFrames = 1000;
 
@@ -80,7 +80,7 @@ public sealed class MachineSession : IDisposable
     /// drained together and the latch is never seen while the key is down. A release that follows its
     /// press from the same frame is therefore deferred until after that frame completes: an
     /// instant tap must never be invisible to the machine. While the guest is still in the BOOT, a
-    /// let-go key is kept latched until the guest leaves the BOOT (it read the key) or
+    /// let-go key is kept latched until a frame after the guest read it, the guest leaves the BOOT or
     /// <see cref="StartupLatchHoldFrames"/> pass, so a tap inside the logo's keyboard-dead phase is
     /// not lost either.</summary>
     public void Press(CobraKey key) => _commands.Enqueue(() =>
@@ -96,8 +96,8 @@ public sealed class MachineSession : IDisposable
         _hold.Remove(key);
         if (_machine.Configuration == HardwareConfiguration.Startup)
         {
-            // The guest has not read any key yet (it is still in the BOOT): keep this key latched
-            // and let AdvanceFrame let it go when the guest leaves the BOOT or the hold expires.
+            // The guest may not have read this key yet (it is still in the BOOT): keep it latched and
+            // let AdvanceFrame let it go when the guest has read it, leaves the BOOT or the hold expires.
             _latched[key] = _frame;
         }
         else if (pressedThisFrame)
@@ -239,6 +239,10 @@ public sealed class MachineSession : IDisposable
 
     public void Resume() => _paused = false;
 
+    /// <summary>The guest read the key at least a frame ago, so it has had the time to scan all its rows.</summary>
+    private bool WasRead(CobraKey key) =>
+        _machine.Cpu.TStates - _machine.Keyboard.ReadAt(key) >= CobraMachine.TStatesPerFrame;
+
     /// <summary>Applies the queued commands and runs one frame.</summary>
     public void AdvanceFrame()
     {
@@ -254,7 +258,7 @@ public sealed class MachineSession : IDisposable
             if (_latched.Count > 0)
             {
                 var inBoot = _machine.Configuration == HardwareConfiguration.Startup;
-                foreach (var key in _latched.Where(kv => !inBoot || _frame - kv.Value >= StartupLatchHoldFrames).Select(kv => kv.Key).ToList())
+                foreach (var key in _latched.Where(kv => !inBoot || WasRead(kv.Key) || _frame - kv.Value >= StartupLatchHoldFrames).Select(kv => kv.Key).ToList())
                 {
                     _machine.Keyboard.Release(key);
                     _latched.Remove(key);

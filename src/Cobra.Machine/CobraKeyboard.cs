@@ -40,8 +40,12 @@ public sealed class CobraKeyboard
 
     private readonly HashSet<CobraKey> _down = [];
     private readonly Dictionary<CobraKey, long> _pressedAt = [];
+    private readonly Dictionary<CobraKey, long> _readAt = [];
 
     public bool IsDown(CobraKey key) => _down.Contains(key);
+
+    /// <summary>The CPU time of the first scan that saw the key down, or null if none has yet.</summary>
+    public long? ReadAt(CobraKey key) => _readAt.TryGetValue(key, out var at) ? at : null;
 
     /// <summary>Presses a key at CPU time <paramref name="tStates"/> (only TAB uses the time).</summary>
     public void Press(CobraKey key, long tStates = 0)
@@ -53,12 +57,14 @@ public sealed class CobraKeyboard
     {
         _down.Remove(key);
         _pressedAt.Remove(key);
+        _readAt.Remove(key);
     }
 
     public void ReleaseAll()
     {
         _down.Clear();
         _pressedAt.Clear();
+        _readAt.Clear();
     }
 
     /// <summary>Port A bits 0..5 for an IN whose high address byte is <paramref name="rows"/>
@@ -70,7 +76,9 @@ public sealed class CobraKeyboard
         {
             foreach (var (row, column) in Positions(key, tStates - _pressedAt[key]))
             {
-                if ((rows & (1 << row)) == 0) value &= ~(1 << column);
+                if ((rows & (1 << row)) != 0) continue;
+                value &= ~(1 << column);
+                _readAt.TryAdd(key, tStates);
             }
         }
 
