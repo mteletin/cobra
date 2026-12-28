@@ -66,6 +66,9 @@ public sealed class MainWindow : Window
         _ => null,
     };
 
+    /// <summary>The keys that pick the zoom: the COBRA has no such keys (its own are F1 to F4).</summary>
+    private static readonly Dictionary<Key, int> ZoomKeys = new() { [Key.F5] = 1, [Key.F6] = 2, [Key.F7] = 3, [Key.F8] = 4 };
+
     public ScreenView Screen { get; }
 
     /// <summary>Shows the newest frame and the status line (the presentation timer's tick).</summary>
@@ -118,6 +121,13 @@ public sealed class MainWindow : Window
             return;
         }
 
+        if (ZoomKeys.TryGetValue(e.Key, out var zoom))
+        {
+            Screen.SetZoom(zoom);
+            e.Handled = true;
+            return;
+        }
+
         if (KeyMap.For(e.Key, true).Count == 0) return;
         KeyPressed(e.Key);
         e.Handled = true;
@@ -145,20 +155,22 @@ public sealed class MainWindow : Window
             return item;
         }
 
+        MenuItem CheckItem(string header, bool isChecked, Action<bool> toggled)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.CheckBox, IsChecked = isChecked };
+            item.Click += (_, _) => toggled(item.IsChecked);
+            return item;
+        }
+
         var machine = new MenuItem { Header = "Machine" };
         machine.Items.Add(Item("Reset", () => Session.Reset()));
         machine.Items.Add(Item("Reset from the 80K standard BOOT", () => Session.Reset(BootChoice.Standard80K)));
         machine.Items.Add(Item("Reset from the Unified Boot", () => Session.Reset(BootChoice.Unified)));
+        machine.Items.Add(Item("Reset from the Unified Boot (64K board)", () => Session.Reset(BootChoice.Unified64K)));
         machine.Items.Add(Item("Reset as the original 64K board", () => Session.Reset(BootChoice.Original64K)));
         machine.Items.Add(new Separator());
         machine.Items.Add(Item("NMI button (F12)", () => Session.PressNmi()));
-        var writable = new MenuItem { Header = "BASIC area writable (the R/W switch)", ToggleType = MenuItemToggleType.CheckBox };
-        writable.Click += (_, _) =>
-        {
-            Session.SetBasicAreaWritable(!writable.IsChecked);
-            writable.IsChecked = !writable.IsChecked;
-        };
-        machine.Items.Add(writable);
+        machine.Items.Add(CheckItem("BASIC area writable (the R/W switch)", Session.BasicAreaWritable, Session.SetBasicAreaWritable));
         machine.Items.Add(new Separator());
         machine.Items.Add(Item("Pause / resume", () => { if (Session.Paused) Session.Resume(); else Session.Pause(); }));
 
@@ -179,21 +191,19 @@ public sealed class MainWindow : Window
         tape.Items.Add(Item("Insert tape (.tap)...", () => _ = InsertTapeAsync()));
         tape.Items.Add(Item("Play", () => Session.PlayTape()));
         tape.Items.Add(Item("Stop", () => Session.StopTape()));
+        tape.Items.Add(CheckItem("Fast tape", Session.FastTape, Session.SetFastTape));
         tape.Items.Add(Item("Save what was recorded (.tap)...", () => _ = SaveRecordingAsync()));
 
         var input = new MenuItem { Header = "Input" };
-        var joystick = new MenuItem { Header = "Arrow keys and right Ctrl are the Kempston joystick", ToggleType = MenuItemToggleType.CheckBox };
-        joystick.Click += (_, _) =>
+        input.Items.Add(CheckItem("Arrow keys and right Ctrl are the Kempston joystick", ArrowsAreJoystick, on =>
         {
-            ArrowsAreJoystick = !ArrowsAreJoystick;
-            joystick.IsChecked = ArrowsAreJoystick;
+            ArrowsAreJoystick = on;
             ReleaseHeld();
-        };
-        input.Items.Add(joystick);
+        }));
 
         var view = new MenuItem { Header = "View" };
-        foreach (var zoom in new[] { 1, 2, 3, 4 })
-            view.Items.Add(Item($"Zoom {zoom}x", () => Screen.SetZoom(zoom)));
+        foreach (var (key, zoom) in ZoomKeys)
+            view.Items.Add(Item($"Zoom {zoom}x ({key})", () => Screen.SetZoom(zoom)));
 
         var menu = new Menu();
         menu.Items.Add(machine);

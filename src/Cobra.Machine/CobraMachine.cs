@@ -109,6 +109,7 @@ public sealed class CobraMachine : IM1FetchBus
     /// the CPU has interrupts enabled); returns its T-states.</summary>
     public int Step()
     {
+        if (FastTape && Cpu.R.PC is LoadStart or SaveStart) MoveTapeBlock();
         Cpu.IntLine = InterruptActive || Floppy.Ctc.InterruptRequest;
         var before = Cpu.TStates;
         var tStates = Cpu.Step();
@@ -124,6 +125,73 @@ public sealed class CobraMachine : IM1FetchBus
         }
 
         return tStates;
+    }
+
+    /// <summary>The Spectrum ROM's LOAD and SAVE move whole tape blocks at once; other programs use the signal.</summary>
+    public bool FastTape { get; set; }
+
+    // In the ROM's LD-BYTES: the wait for the first edge, and the final test of the parity in H.
+    private const ushort LoadStart = 0x056C;
+    private const ushort LoadEnd = 0x05DF;
+    private static ReadOnlySpan<byte> LoadStartCode => [0xCD, 0xE7, 0x05]; // CALL $05E7
+
+    // In the ROM's SA-BYTES: the start, and the final RET.
+    private const ushort SaveStart = 0x04D0;
+    private const ushort SaveEnd = 0x053E;
+    private static ReadOnlySpan<byte> SaveStartCode => [0x08, 0x13, 0xDD, 0x2B]; // EX AF,AF'; INC DE; DEC IX
+
+    private void MoveTapeBlock()
+    {
+        if (AtCode(LoadStartCode)) LoadTapeBlock();
+        else if (AtCode(SaveStartCode)) SaveTapeBlock();
+    }
+
+    private bool AtCode(ReadOnlySpan<byte> code)
+    {
+        var address = Cpu.R.PC;
+        foreach (var value in code)
+            if (Peek(address++) != value) return false;
+        return true;
+    }
+
+    /// <summary>LD-BYTES on a whole block: flag in A', carry' set for LOAD and clear for VERIFY, address in IX, length in DE.</summary>
+    private void LoadTapeBlock()
+    {
+        if (Tape.TakeBlock() is not { } block) return;
+
+        ref var r = ref Cpu.R;
+        r.PC = LoadEnd;
+        r.H = 1;
+        var parity = (byte)(r.AFShadow >> 8);
+        if (block.Length == 0 || block[0] != parity) return;
+        foreach (var value in block.AsSpan(1))
+        {
+            parity ^= value;
+            if (r.DE == 0)
+            {
+                r.H = parity;
+                return;
+            }
+
+            if ((r.AFShadow & 1) != 0) Memory.Write(r.IX, value, Configuration, Io.Eight255);
+            else if (Peek(r.IX) != value) return;
+            r.IX++;
+            r.DE--;
+        }
+    }
+
+    /// <summary>SA-BYTES on a whole block: flag in A, address in IX, length in DE.</summary>
+    private void SaveTapeBlock()
+    {
+        ref var r = ref Cpu.R;
+        var block = new byte[r.DE + 2];
+        block[0] = r.A;
+        for (var i = 1; i <= r.DE; i++) block[i] = Peek(r.IX++);
+        block[^1] = block.Aggregate((parity, value) => (byte)(parity ^ value));
+        Tape.Record(block);
+        r.IX++;
+        r.DE = 0xFFFF;
+        r.PC = SaveEnd;
     }
 
     /// <summary>The 80 characters/line circuit is fitted (the module of main board v.0.2, built into v.1.3;
