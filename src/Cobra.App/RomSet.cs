@@ -9,6 +9,9 @@ public enum BootChoice
     /// <summary>The site author's 16 KB Unified Boot rev.01: the code selector, CTRL+0..7 CP/M from ROM.</summary>
     Unified,
 
+    /// <summary>The Unified Boot and its SYSTEM ROM on the original 64K board: the code selector's 64K column.</summary>
+    Unified64K,
+
     /// <summary>The original 64K board with its 2 KB 64K STD BOOT and the 16 KB BASIC EPROMs: SPACE BASIC.</summary>
     Original64K,
 }

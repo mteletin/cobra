@@ -159,6 +159,7 @@ public sealed class MainWindow : Window
         machine.Items.Add(Item("Reset", () => Session.Reset()));
         machine.Items.Add(Item("Reset from the 80K standard BOOT", () => Session.Reset(BootChoice.Standard80K)));
         machine.Items.Add(Item("Reset from the Unified Boot", () => Session.Reset(BootChoice.Unified)));
+        machine.Items.Add(Item("Reset from the Unified Boot (64K board)", () => Session.Reset(BootChoice.Unified64K)));
         machine.Items.Add(Item("Reset as the original 64K board", () => Session.Reset(BootChoice.Original64K)));
         machine.Items.Add(new Separator());
         machine.Items.Add(Item("NMI button (F12)", () => Session.PressNmi()));

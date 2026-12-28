@@ -382,7 +382,7 @@ public sealed class MachineSession : IDisposable
 
     private CobraMachine Build()
     {
-        var machine = new CobraMachine(_roms.Boot(Boot), _roms.SystemFor(Boot), original64K: Boot == BootChoice.Original64K);
+        var machine = new CobraMachine(_roms.Boot(Boot), _roms.SystemFor(Boot), original64K: Boot is BootChoice.Original64K or BootChoice.Unified64K);
         machine.Memory.BasicAreaWritable = BasicAreaWritable;
         machine.FastTape = FastTape;
         return machine;
