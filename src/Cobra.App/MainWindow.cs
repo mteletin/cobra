@@ -66,6 +66,9 @@ public sealed class MainWindow : Window
         _ => null,
     };
 
+    /// <summary>F5 to F8 pick the zoom, 1x to 4x: the COBRA has no such keys (its own are F1 to F4).</summary>
+    private static int? ZoomFor(Key key) => key is >= Key.F5 and <= Key.F8 ? key - Key.F5 + 1 : null;
+
     public ScreenView Screen { get; }
 
     /// <summary>Shows the newest frame and the status line (the presentation timer's tick).</summary>
@@ -114,6 +117,13 @@ public sealed class MainWindow : Window
         if (e.Key == Key.F12)
         {
             Session.PressNmi();
+            e.Handled = true;
+            return;
+        }
+
+        if (ZoomFor(e.Key) is { } zoom)
+        {
+            Screen.SetZoom(zoom);
             e.Handled = true;
             return;
         }
@@ -193,7 +203,7 @@ public sealed class MainWindow : Window
 
         var view = new MenuItem { Header = "View" };
         foreach (var zoom in new[] { 1, 2, 3, 4 })
-            view.Items.Add(Item($"Zoom {zoom}x", () => Screen.SetZoom(zoom)));
+            view.Items.Add(Item($"Zoom {zoom}x (F{zoom + 4})", () => Screen.SetZoom(zoom)));
 
         var menu = new Menu();
         menu.Items.Add(machine);

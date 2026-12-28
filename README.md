@@ -114,7 +114,7 @@ SYSTEM ROM, without a disk.
   file, or eject it.
 - **Tape:** insert a `.tap` file, play and stop, and save what the machine recorded.
 - **Input:** the arrow keys and right Ctrl as the Kempston joystick.
-- **View:** zoom.
+- **View:** zoom, 1x to 4x (also **F5** to **F8**).
 
 To try it: put `CPM-80-columns-system.img` in drive 0, reset from the 80K standard BOOT, press **D** and type `DIR` at the
 `A>` prompt.
