@@ -155,6 +155,13 @@ public sealed class MainWindow : Window
             return item;
         }
 
+        MenuItem CheckItem(string header, bool isChecked, Action<bool> toggled)
+        {
+            var item = new MenuItem { Header = header, ToggleType = MenuItemToggleType.CheckBox, IsChecked = isChecked };
+            item.Click += (_, _) => toggled(item.IsChecked);
+            return item;
+        }
+
         var machine = new MenuItem { Header = "Machine" };
         machine.Items.Add(Item("Reset", () => Session.Reset()));
         machine.Items.Add(Item("Reset from the 80K standard BOOT", () => Session.Reset(BootChoice.Standard80K)));
@@ -163,9 +170,7 @@ public sealed class MainWindow : Window
         machine.Items.Add(Item("Reset as the original 64K board", () => Session.Reset(BootChoice.Original64K)));
         machine.Items.Add(new Separator());
         machine.Items.Add(Item("NMI button (F12)", () => Session.PressNmi()));
-        var writable = new MenuItem { Header = "BASIC area writable (the R/W switch)", ToggleType = MenuItemToggleType.CheckBox };
-        writable.Click += (_, _) => Session.SetBasicAreaWritable(writable.IsChecked);
-        machine.Items.Add(writable);
+        machine.Items.Add(CheckItem("BASIC area writable (the R/W switch)", Session.BasicAreaWritable, Session.SetBasicAreaWritable));
         machine.Items.Add(new Separator());
         machine.Items.Add(Item("Pause / resume", () => { if (Session.Paused) Session.Resume(); else Session.Pause(); }));
 
@@ -186,20 +191,15 @@ public sealed class MainWindow : Window
         tape.Items.Add(Item("Insert tape (.tap)...", () => _ = InsertTapeAsync()));
         tape.Items.Add(Item("Play", () => Session.PlayTape()));
         tape.Items.Add(Item("Stop", () => Session.StopTape()));
-        var fastTape = new MenuItem { Header = "Fast tape", ToggleType = MenuItemToggleType.CheckBox, IsChecked = Session.FastTape };
-        fastTape.Click += (_, _) => Session.SetFastTape(fastTape.IsChecked);
-        tape.Items.Add(fastTape);
+        tape.Items.Add(CheckItem("Fast tape", Session.FastTape, Session.SetFastTape));
         tape.Items.Add(Item("Save what was recorded (.tap)...", () => _ = SaveRecordingAsync()));
 
         var input = new MenuItem { Header = "Input" };
-        var joystick = new MenuItem { Header = "Arrow keys and right Ctrl are the Kempston joystick", ToggleType = MenuItemToggleType.CheckBox };
-        joystick.Click += (_, _) =>
+        input.Items.Add(CheckItem("Arrow keys and right Ctrl are the Kempston joystick", ArrowsAreJoystick, on =>
         {
-            ArrowsAreJoystick = !ArrowsAreJoystick;
-            joystick.IsChecked = ArrowsAreJoystick;
+            ArrowsAreJoystick = on;
             ReleaseHeld();
-        };
-        input.Items.Add(joystick);
+        }));
 
         var view = new MenuItem { Header = "View" };
         foreach (var (key, zoom) in ZoomKeys)
