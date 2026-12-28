@@ -66,8 +66,8 @@ public sealed class MainWindow : Window
         _ => null,
     };
 
-    /// <summary>F5 to F8 pick the zoom, 1x to 4x: the COBRA has no such keys (its own are F1 to F4).</summary>
-    private static int? ZoomFor(Key key) => key is >= Key.F5 and <= Key.F8 ? key - Key.F5 + 1 : null;
+    /// <summary>The keys that pick the zoom: the COBRA has no such keys (its own are F1 to F4).</summary>
+    private static readonly Dictionary<Key, int> ZoomKeys = new() { [Key.F5] = 1, [Key.F6] = 2, [Key.F7] = 3, [Key.F8] = 4 };
 
     public ScreenView Screen { get; }
 
@@ -121,7 +121,7 @@ public sealed class MainWindow : Window
             return;
         }
 
-        if (ZoomFor(e.Key) is { } zoom)
+        if (ZoomKeys.TryGetValue(e.Key, out var zoom))
         {
             Screen.SetZoom(zoom);
             e.Handled = true;
@@ -189,7 +189,7 @@ public sealed class MainWindow : Window
         tape.Items.Add(Item("Insert tape (.tap)...", () => _ = InsertTapeAsync()));
         tape.Items.Add(Item("Play", () => Session.PlayTape()));
         tape.Items.Add(Item("Stop", () => Session.StopTape()));
-        var fastTape = new MenuItem { Header = "Fast loading", ToggleType = MenuItemToggleType.CheckBox, IsChecked = Session.FastTape };
+        var fastTape = new MenuItem { Header = "Fast tape", ToggleType = MenuItemToggleType.CheckBox, IsChecked = Session.FastTape };
         fastTape.Click += (_, _) =>
         {
             Session.SetFastTape(!fastTape.IsChecked);
@@ -209,8 +209,8 @@ public sealed class MainWindow : Window
         input.Items.Add(joystick);
 
         var view = new MenuItem { Header = "View" };
-        foreach (var zoom in new[] { 1, 2, 3, 4 })
-            view.Items.Add(Item($"Zoom {zoom}x (F{zoom + 4})", () => Screen.SetZoom(zoom)));
+        foreach (var (key, zoom) in ZoomKeys)
+            view.Items.Add(Item($"Zoom {zoom}x ({key})", () => Screen.SetZoom(zoom)));
 
         var menu = new Menu();
         menu.Items.Add(machine);

@@ -23,8 +23,12 @@ public sealed class TapeDeck
     public const int OnePulse = 1710;
     public const int PauseTStates = 3_500_000;
 
+    // Longer than the ROM's wait for an edge, so a LOAD already waiting starts over and FastTape sees it.
+    private const int LeadInTStates = 70_000;
+
     private readonly List<(long TState, bool High)> _recording = [];
     private readonly Func<long> _clock;
+    private readonly List<byte[]> _recorded = [];
     private bool _out;
     private long[] _edges = [];
     private readonly List<(byte[] Bytes, long End)> _blocks = [];
@@ -43,10 +47,27 @@ public sealed class TapeDeck
         };
     }
 
-    /// <summary>Every change of TO since the last <see cref="ClearRecording"/>.</summary>
-    public IReadOnlyList<(long TState, bool High)> Recording => _recording;
+    /// <summary>Records a whole block, after what came in on TO.</summary>
+    public void Record(byte[] block)
+    {
+        DecodeRecording();
+        _recorded.Add(block);
+    }
 
-    public void ClearRecording() => _recording.Clear();
+    /// <summary>The blocks recorded since the last call.</summary>
+    public List<byte[]> TakeRecording()
+    {
+        DecodeRecording();
+        List<byte[]> blocks = [.. _recorded];
+        _recorded.Clear();
+        return blocks;
+    }
+
+    private void DecodeRecording()
+    {
+        _recorded.AddRange(Decode(_recording));
+        _recording.Clear();
+    }
 
     public bool Playing { get; private set; }
 
@@ -55,7 +76,7 @@ public sealed class TapeDeck
     {
         var edges = new List<long>();
         _blocks.Clear();
-        long t = 0;
+        long t = LeadInTStates;
         foreach (var block in blocks)
         {
             void Pulse(int length)

@@ -194,9 +194,7 @@ public sealed class MachineSession : IDisposable
         var done = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
         _commands.Enqueue(() =>
         {
-            var blocks = TapeDeck.Decode(_machine.Tape.Recording);
-            _machine.Tape.ClearRecording();
-            done.SetResult(TapeDeck.ToTap(blocks));
+            done.SetResult(TapeDeck.ToTap(_machine.Tape.TakeRecording()));
         });
         if (_thread is null || _paused) AdvanceCommandsOnly();
         return done.Task;
