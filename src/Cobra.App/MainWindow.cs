@@ -189,6 +189,13 @@ public sealed class MainWindow : Window
         tape.Items.Add(Item("Insert tape (.tap)...", () => _ = InsertTapeAsync()));
         tape.Items.Add(Item("Play", () => Session.PlayTape()));
         tape.Items.Add(Item("Stop", () => Session.StopTape()));
+        var fastTape = new MenuItem { Header = "Fast loading", ToggleType = MenuItemToggleType.CheckBox, IsChecked = Session.FastTape };
+        fastTape.Click += (_, _) =>
+        {
+            Session.SetFastTape(!fastTape.IsChecked);
+            fastTape.IsChecked = !fastTape.IsChecked;
+        };
+        tape.Items.Add(fastTape);
         tape.Items.Add(Item("Save what was recorded (.tap)...", () => _ = SaveRecordingAsync()));
 
         var input = new MenuItem { Header = "Input" };

@@ -27,6 +27,7 @@ public sealed class TapeDeck
     private readonly Func<long> _clock;
     private bool _out;
     private long[] _edges = [];
+    private readonly List<(byte[] Bytes, long End)> _blocks = [];
     private long _playStart;
 
     public TapeDeck(Port8255 ppi, Func<long> clock)
@@ -53,6 +54,7 @@ public sealed class TapeDeck
     public void Play(IEnumerable<byte[]> blocks)
     {
         var edges = new List<long>();
+        _blocks.Clear();
         long t = 0;
         foreach (var block in blocks)
         {
@@ -74,6 +76,7 @@ public sealed class TapeDeck
                     Pulse(length);
                 }
 
+            _blocks.Add((block, t));
             t += PauseTStates;
         }
 
@@ -83,6 +86,21 @@ public sealed class TapeDeck
     }
 
     public void Stop() => Playing = false;
+
+    /// <summary>The block now playing, or the next one in a pause, with the tape moved on to its end.</summary>
+    public byte[]? TakeBlock()
+    {
+        if (!Playing) return null;
+        var at = _clock() - _playStart;
+        foreach (var (bytes, end) in _blocks)
+        {
+            if (end <= at) continue;
+            _playStart -= end - at;
+            return bytes;
+        }
+
+        return null;
+    }
 
     /// <summary>TI now: the level toggles at each edge of the playing tape; idle high.</summary>
     public bool InputLevel(long tStates)

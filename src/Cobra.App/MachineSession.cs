@@ -228,6 +228,15 @@ public sealed class MachineSession : IDisposable
         _machine.Memory.BasicAreaWritable = writable;
     });
 
+    /// <summary><see cref="CobraMachine.FastTape"/>, kept across resets.</summary>
+    public bool FastTape { get; private set; } = true;
+
+    public void SetFastTape(bool fast) => _commands.Enqueue(() =>
+    {
+        FastTape = fast;
+        _machine.FastTape = fast;
+    });
+
     public void Pause() => _paused = true;
 
     public void Resume() => _paused = false;
@@ -373,6 +382,7 @@ public sealed class MachineSession : IDisposable
     {
         var machine = new CobraMachine(_roms.Boot(Boot), _roms.SystemFor(Boot), original64K: Boot == BootChoice.Original64K);
         machine.Memory.BasicAreaWritable = BasicAreaWritable;
+        machine.FastTape = FastTape;
         return machine;
     }
 

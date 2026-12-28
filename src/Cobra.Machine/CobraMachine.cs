@@ -109,6 +109,7 @@ public sealed class CobraMachine : IM1FetchBus
     /// the CPU has interrupts enabled); returns its T-states.</summary>
     public int Step()
     {
+        if (FastTape && Cpu.R.PC == LoadStart) LoadTapeBlock();
         Cpu.IntLine = InterruptActive || Floppy.Ctc.InterruptRequest;
         var before = Cpu.TStates;
         var tStates = Cpu.Step();
@@ -124,6 +125,40 @@ public sealed class CobraMachine : IM1FetchBus
         }
 
         return tStates;
+    }
+
+    /// <summary>The Spectrum ROM's LOAD takes the playing tape's blocks at once; other loaders read the signal.</summary>
+    public bool FastTape { get; set; }
+
+    // in the ROM's LD-BYTES: the wait for the first edge (CALL $05E7), and the final test of the parity in H
+    private const ushort LoadStart = 0x056C;
+    private const ushort LoadEnd = 0x05DF;
+
+    /// <summary>LD-BYTES on a whole block: flag in A', carry' set for LOAD and clear for VERIFY, address in IX, length in DE.</summary>
+    private void LoadTapeBlock()
+    {
+        if (Peek(LoadStart) != 0xCD || Peek(LoadStart + 1) != 0xE7 || Peek(LoadStart + 2) != 0x05) return;
+        if (Tape.TakeBlock() is not { } block) return;
+
+        ref var r = ref Cpu.R;
+        r.PC = LoadEnd;
+        r.H = 1;
+        var parity = (byte)(r.AFShadow >> 8);
+        if (block.Length == 0 || block[0] != parity) return;
+        foreach (var value in block.AsSpan(1))
+        {
+            parity ^= value;
+            if (r.DE == 0)
+            {
+                r.H = parity;
+                return;
+            }
+
+            if ((r.AFShadow & 1) != 0) Memory.Write(r.IX, value, Configuration, Io.Eight255);
+            else if (Peek(r.IX) != value) return;
+            r.IX++;
+            r.DE--;
+        }
     }
 
     /// <summary>The 80 characters/line circuit is fitted (the module of main board v.0.2, built into v.1.3;
